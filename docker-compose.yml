@@ -1,0 +1,11 @@
+version: '3.8'
+services:
+  coque-hp-3d:
+    build: .
+    container_name: coque_hp_3d_studio
+    ports:
+      - "8099:8099"
+    restart: unless-stopped
+    environment:
+      - PORT=8099
+      - PYTHONUNBUFFERED=1

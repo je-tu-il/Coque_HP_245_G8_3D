@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coque 3D HP 245 G8 — Rétro-Ingénierie & CAO Paramétrique</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Three.js et OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        dark: { 950: '#090d16', 900: '#111726', 800: '#1c2438', 700: '#2b3652' },
+                        hp: { cyan: '#0ea5e9', blue: '#0284c7', orange: '#f97316' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: #090d16; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #2b3652; border-radius: 3px; }
+        #canvas3d { width: 100%; height: 100%; display: block; outline: none; }
+    </style>
+</head>
+<body class="bg-dark-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased">
+
+    <!-- Top Navigation -->
+    <header class="border-b border-dark-800 bg-dark-900/90 backdrop-blur-md sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-500 to-cyan-400 flex items-center justify-center text-slate-950 text-xl font-black shadow-lg shadow-sky-500/20">
+                    <i class="fa-solid fa-cube"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base sm:text-lg font-bold text-white tracking-tight">Coque 3D HP 245 G8</h1>
+                        <span class="px-2 py-0.5 text-xs font-semibold bg-sky-500/10 text-sky-400 border border-sky-500/30 rounded-full">CAO Paramétrique</span>
+                    </div>
+                    <p class="text-xs text-slate-400">Rétro-Ingénierie Châssis TPN-I130/135 • Impression 3D FDM • Inserts M2.5</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <a href="/api/download/scad?part=bottom" download class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-sky-600 hover:bg-sky-500 text-white rounded-lg shadow-sm transition-colors">
+                    <i class="fa-solid fa-download"></i> Télécharger OpenSCAD (Cover D)
+                </a>
+                <a href="/api/download/scad?part=hinge" download class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-dark-800 hover:bg-dark-700 text-slate-200 border border-dark-700 rounded-lg transition-colors">
+                    <i class="fa-solid fa-shield-halved text-amber-400"></i> Renfort Charnière
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Studio Layout -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 flex flex-col lg:flex-row gap-5">
+
+        <!-- 3D Viewport Column (Left / Main) -->
+        <section class="flex-1 bg-dark-900 border border-dark-800 rounded-2xl p-4 shadow-xl flex flex-col space-y-3 min-h-[500px]">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-vr-cardboard text-sky-400"></i>
+                    <h2 class="text-xs font-bold text-white uppercase tracking-wider">Visualiseur 3D Interactif WebGL</h2>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="btnWireframe" class="px-2.5 py-1 text-xs bg-dark-800 hover:bg-dark-700 text-slate-300 border border-dark-700 rounded-lg transition-colors">
+                        <i class="fa-solid fa-border-all mr-1"></i> Filaire
+                    </button>
+                    <button id="btnAutoRotate" class="px-2.5 py-1 text-xs bg-dark-800 hover:bg-dark-700 text-slate-300 border border-dark-700 rounded-lg transition-colors">
+                        <i class="fa-solid fa-rotate mr-1"></i> Rotation
+                    </button>
+                    <button id="btnResetView" class="px-2.5 py-1 text-xs bg-dark-800 hover:bg-dark-700 text-slate-300 border border-dark-700 rounded-lg transition-colors">
+                        <i class="fa-solid fa-camera mr-1"></i> Vue Standard
+                    </button>
+                </div>
+            </div>
+
+            <!-- WebGL Container -->
+            <div id="viewer3d" class="w-full flex-1 rounded-xl border border-dark-800 bg-dark-950 relative overflow-hidden min-h-[440px]">
+                <div id="loading3d" class="absolute inset-0 flex items-center justify-center text-xs text-sky-400 font-mono">
+                    <i class="fa-solid fa-circle-notch fa-spin mr-2"></i> Initialisation Three.js...
+                </div>
+                
+                <!-- Overlay Legend & Explode Slider -->
+                <div class="absolute bottom-4 left-4 right-4 bg-dark-900/90 backdrop-blur-md border border-dark-800 rounded-xl p-3 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs z-10">
+                    <div class="flex items-center gap-2 w-full sm:w-auto">
+                        <span class="text-slate-400 whitespace-nowrap"><i class="fa-solid fa-arrows-up-down text-sky-400 mr-1"></i> Vue éclatée :</span>
+                        <input id="sliderExplode" type="range" min="0" max="60" value="0" class="w-full sm:w-36 accent-sky-500 cursor-pointer">
+                        <span id="lblExplodeVal" class="text-sky-400 font-mono font-bold w-10">0 mm</span>
+                    </div>
+
+                    <div class="flex items-center gap-3 text-[11px] text-slate-400 flex-wrap">
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-600 inline-block"></span> Cover A (Écran)</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-500 inline-block"></span> Cover C (Clavier)</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-500 inline-block"></span> Cover D (Coque 3D)</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Configuration & Engineering Sidebar (Right) -->
+        <aside class="w-full lg:w-96 flex flex-col gap-4 flex-shrink-0">
+            
+            <!-- Materials & Parametric Inputs Card -->
+            <div class="bg-dark-900 border border-dark-800 rounded-2xl p-4 shadow-xl space-y-4">
+                <div class="flex items-center justify-between border-b border-dark-800 pb-2">
+                    <h3 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-sliders text-sky-400"></i> Paramètres CAO & FDM
+                    </h3>
+                    <span class="text-[10px] text-slate-500 font-mono">AMD Ryzen 15W</span>
+                </div>
+
+                <div class="space-y-3 text-xs">
+                    <div>
+                        <label class="font-semibold text-slate-400 block mb-1">Matériau Filament Recommandé</label>
+                        <select id="selectMaterial" class="w-full bg-dark-950 border border-dark-800 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500">
+                            <option value="PETG" selected>PETG (Rigide, Tg 80°C - Idéal)</option>
+                            <option value="ABS">ABS (Résistance maximale, Tg 105°C)</option>
+                            <option value="ASA">ASA (Anti-UV & chocs, Tg 100°C)</option>
+                            <option value="PLA_PRO">PLA Pro (Non recommandé près caloduc)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="font-semibold text-slate-400">Épaisseur de paroi : <b id="lblWallVal" class="text-sky-400">2.2 mm</b></span>
+                            <span class="text-[10px] text-slate-500">(Origine: 1.2 mm)</span>
+                        </div>
+                        <input id="sliderWall" type="range" min="1.6" max="3.0" step="0.2" value="2.2" class="w-full accent-sky-500 cursor-pointer">
+                    </div>
+
+                    <div class="p-3 bg-dark-950 rounded-xl border border-dark-800 space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-400">Cotes ajustées :</span>
+                            <span id="lblAdjDimensions" class="font-mono text-white text-[11px] font-bold">324.8 x 225.6 x 12.7 mm</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-400">Jeu de retrait thermique :</span>
+                            <span id="lblShrinkage" class="font-mono text-emerald-400 text-[11px]">+0.35 mm</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-400">Tenue thermique (Tg) :</span>
+                            <span id="lblThermalRating" class="font-mono text-amber-400 text-[11px]">80°C</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Inserts & Mechanical Assembly Card -->
+            <div class="bg-dark-900 border border-dark-800 rounded-2xl p-4 shadow-xl space-y-3 text-xs">
+                <h3 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                    <i class="fa-solid fa-screwdriver text-amber-400"></i> Inserts Laiton & Fixation
+                </h3>
+                
+                <p class="text-slate-300 leading-relaxed text-[11px]">
+                    Ne jamais visser directement dans le plastique imprimé. Insérer au fer à souder (240°C) des <strong>inserts filetés laiton M2.5</strong> dans les bossages renforcés :
+                </p>
+
+                <div class="grid grid-cols-2 gap-2 text-[11px]">
+                    <div class="p-2 bg-dark-950 rounded border border-dark-800">
+                        <span class="text-slate-500 block text-[10px]">Alésage insert M2.5</span>
+                        <strong class="text-amber-400 font-mono">Ø 3.6 mm x 5.5 mm</strong>
+                    </div>
+                    <div class="p-2 bg-dark-950 rounded border border-dark-800">
+                        <span class="text-slate-500 block text-[10px]">Bossage extérieur</span>
+                        <strong class="text-sky-400 font-mono">Ø 6.2 mm</strong>
+                    </div>
+                </div>
+
+                <div class="p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl space-y-1">
+                    <strong class="text-amber-300 text-[11px] flex items-center gap-1.5">
+                        <i class="fa-solid fa-triangle-exclamation"></i> Prévention Rupture Charnière
+                    </strong>
+                    <p class="text-slate-300 text-[11px] leading-relaxed">
+                        Le couple de friction de l'écran arrache les colonnettes OEM. Le <em>Bumper Exosquelette</em> inclus coiffe l'angle externe et redistribue l'effort sur toute la coque inférieure.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Slicer Profile Recommended -->
+            <div class="bg-dark-900 border border-dark-800 rounded-2xl p-4 shadow-xl space-y-2.5 text-xs">
+                <h3 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                    <i class="fa-solid fa-layer-group text-emerald-400"></i> Profil Slicer Optimal (Prusa/Bambu/Cura)
+                </h3>
+                <div class="space-y-1 text-[11px] text-slate-300 font-mono">
+                    <div class="flex justify-between"><span>Hauteur de couche :</span><strong class="text-white">0.20 mm</strong></div>
+                    <div class="flex justify-between"><span>Périmètres de paroi :</span><strong class="text-emerald-400">5 perimètres</strong></div>
+                    <div class="flex justify-between"><span>Remplissage interne :</span><strong class="text-white">45% Gyroïde</strong></div>
+                    <div class="flex justify-between"><span>T° Buse / Plateau :</span><strong id="lblTemps" class="text-amber-400">235°C / 80°C</strong></div>
+                </div>
+            </div>
+
+        </aside>
+
+    </main>
+
+    <!-- Three.js App Script -->
+    <script>
+        let scene, camera, renderer, controls;
+        let groupLaptop, partCoverA, partCoverB, partCoverC, partCoverD;
+        let isWireframe = false;
+        let autoRotate = false;
+
+        function init3D() {
+            const container = document.getElementById('viewer3d');
+            const w = container.clientWidth;
+            const h = container.clientHeight;
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x090d16);
+
+            camera = new THREE.PerspectiveCamera(45, w / h, 1, 2000);
+            camera.position.set(280, 220, 320);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(w, h);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.shadowMap.enabled = true;
+            container.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.maxPolarAngle = Math.PI / 2 + 0.1;
+
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+            scene.add(ambientLight);
+
+            const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight1.position.set(200, 400, 250);
+            scene.add(dirLight1);
+
+            const dirLight2 = new THREE.DirectionalLight(0x0284c7, 0.4);
+            dirLight2.position.set(-200, 100, -200);
+            scene.add(dirLight2);
+
+            // Ground grid
+            const grid = new THREE.GridHelper(600, 30, 0x1c2438, 0x111726);
+            grid.position.y = -20;
+            scene.add(grid);
+
+            // Build Laptop Group
+            buildLaptopModel();
+
+            document.getElementById('loading3d').style.display = 'none';
+
+            window.addEventListener('resize', onWindowResize);
+            animate();
+        }
+
+        function buildLaptopModel() {
+            groupLaptop = new THREE.Group();
+
+            // Materials
+            const matCoverD = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.4, metalness: 0.2 }); // Coque 3D bleue
+            const matCoverC = new THREE.MeshStandardMaterial({ color: 0x222630, roughness: 0.6, metalness: 0.1 }); // Clavier gris foncé
+            const matCoverA = new THREE.MeshStandardMaterial({ color: 0x333842, roughness: 0.5, metalness: 0.3 }); // Dos écran
+            const matScreen = new THREE.MeshStandardMaterial({ color: 0x05070a, roughness: 0.1, metalness: 0.8 }); // Dalle LCD
+
+            // Dimensions: 324 x 225 x 18 mm (Échelle 1 unité = 1 mm)
+            const W = 324, D = 225;
+
+            // 1. Cover D (Fond de panier imprimé 3D)
+            const geomD = new THREE.BoxGeometry(W, 8, D);
+            partCoverD = new THREE.Mesh(geomD, matCoverD);
+            partCoverD.position.set(0, 0, 0);
+
+            // 2. Cover C (Palmrest & Clavier)
+            const geomC = new THREE.BoxGeometry(W, 4, D);
+            partCoverC = new THREE.Mesh(geomC, matCoverC);
+            partCoverC.position.set(0, 6, 0);
+
+            // 3. Screen Assembly (Cover A + B)
+            const groupScreen = new THREE.Group();
+            groupScreen.position.set(0, 8, -D/2); // Charnière sur le bord arrière
+
+            const geomA = new THREE.BoxGeometry(W, 200, 4);
+            partCoverA = new THREE.Mesh(geomA, matCoverA);
+            partCoverA.position.set(0, 100, 0);
+            partCoverA.rotation.x = -Math.PI / 10; // Légère ouverture
+
+            const geomLCD = new THREE.BoxGeometry(W - 24, 180, 1);
+            const meshLCD = new THREE.Mesh(geomLCD, matScreen);
+            meshLCD.position.set(0, 100, 2);
+            meshLCD.rotation.x = -Math.PI / 10;
+
+            groupScreen.add(partCoverA);
+            groupScreen.add(meshLCD);
+
+            groupLaptop.add(partCoverD);
+            groupLaptop.add(partCoverC);
+            groupLaptop.add(groupScreen);
+
+            scene.add(groupLaptop);
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('viewer3d');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            if (autoRotate && groupLaptop) {
+                groupLaptop.rotation.y += 0.005;
+            }
+            renderer.render(scene, camera);
+        }
+
+        // Explode Slider Listener
+        document.getElementById('sliderExplode').addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            document.getElementById('lblExplodeVal').textContent = `${val} mm`;
+            if (partCoverC && partCoverD) {
+                partCoverD.position.y = -val;
+                partCoverC.position.y = 6;
+                // Déplacement vers le haut de l'écran
+                if (groupLaptop.children[2]) {
+                    groupLaptop.children[2].position.y = 8 + (val * 0.8);
+                }
+            }
+        });
+
+        // Wireframe toggle
+        document.getElementById('btnWireframe').addEventListener('click', () => {
+            isWireframe = !isWireframe;
+            scene.traverse((obj) => {
+                if (obj.isMesh) obj.material.wireframe = isWireframe;
+            });
+        });
+
+        // Auto rotate toggle
+        document.getElementById('btnAutoRotate').addEventListener('click', () => {
+            autoRotate = !autoRotate;
+            document.getElementById('btnAutoRotate').classList.toggle('text-sky-400');
+        });
+
+        // Reset camera view
+        document.getElementById('btnResetView').addEventListener('click', () => {
+            camera.position.set(280, 220, 320);
+            controls.target.set(0, 0, 0);
+        });
+
+        // Material & Wall slider live calculations
+        async function updateCalculations() {
+            const mat = document.getElementById('selectMaterial').value;
+            const wall = document.getElementById('sliderWall').value;
+            document.getElementById('lblWallVal').textContent = `${wall} mm`;
+
+            try {
+                const res = await fetch(`/api/dimensions?material=${mat}&wall=${wall}`);
+                const data = await res.json();
+                document.getElementById('lblAdjDimensions').textContent = `${data.adjusted_mm.width} x ${data.adjusted_mm.depth} x ${data.adjusted_mm.height} mm`;
+                document.getElementById('lblShrinkage').textContent = `+${data.clearance_applied_mm} mm`;
+                document.getElementById('lblThermalRating').textContent = data.thermal_rating_tg;
+
+                const profRes = await fetch(`/api/slicer?material=${mat}`);
+                const prof = await profRes.json();
+                document.getElementById('lblTemps').textContent = `${prof.nozzle_temp_celsius}°C / ${prof.bed_temp_celsius}°C`;
+
+                // Update 3D color
+                if (partCoverD) {
+                    if (mat === 'ABS') partCoverD.material.color.setHex(0x1e293b);
+                    else if (mat === 'ASA') partCoverD.material.color.setHex(0x475569);
+                    else partCoverD.material.color.setHex(0x0ea5e9);
+                }
+            } catch (e) {
+                console.warn(e);
+            }
+        }
+
+        document.getElementById('selectMaterial').addEventListener('change', updateCalculations);
+        document.getElementById('sliderWall').addEventListener('input', updateCalculations);
+
+        window.addEventListener('DOMContentLoaded', () => {
+            init3D();
+            updateCalculations();
+        });
+    </script>
+</body>
+</html>
